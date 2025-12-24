@@ -1,0 +1,151 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
+
+ /*project.ext.react = [
+    enableHermes: true,
+    newArchEnabled: false
+] */
+
+//def hermesEnabled = project.ext.react.enableHermes  
+//def enableHermes = project.ext.react.get("enableHermes", true)
+def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
+def hermesEnabled = project.findProperty("hermesEnabled")?.toBoolean() ?: true
+
+react {
+    autolinkLibrariesWithApp()
+ 
+}
+
+android {
+    compileSdk rootProject.ext.compileSdkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    ndkVersion rootProject.ext.ndkVersion
+
+    namespace "com.proz.mctapp"
+
+    defaultConfig {
+        applicationId "com.proz.mctapp"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 2
+        versionName "2.0"
+
+        // Limit ABI to arm64 only → reduces APK size
+      /*  ndk {
+            abiFilters "arm64-v8a"
+        } */
+
+        multiDexEnabled true
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            storeFile file('release.keystore')
+            storePassword 'mct@123'
+            keyAlias 'mct'
+            keyPassword 'mct@123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+              ndk {
+                     abiFilters "armeabi-v7a","arm64-v8a","x86","x86_64"
+             }
+        }
+
+        release {
+             ndk {
+                     abiFilters "arm64-v8a"
+                 }
+            signingConfig signingConfigs.release
+            
+            minifyEnabled true           // Enable ProGuard
+            shrinkResources true         // Remove unused resources
+            debuggable false
+
+            proguardFiles getDefaultProguardFile('proguard-android.txt'),
+                    'proguard-rules.pro'
+
+            
+        }
+    }
+packagingOptions {
+    jniLibs {
+      useLegacyPackaging = true // optional, helps some setups
+    }
+}
+
+    // GLOBAL packaging options (no legacyPackaging here!)
+   /* packagingOptions {
+        pickFirst 'lib/arm64-v8a/libjsc.so'
+        pickFirst 'lib/arm64-v8a/libc++_shared.so'
+    }
+  */
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.android.gms:play-services-auth:21.0.0'
+    implementation 'androidx.multidex:multidex:2.0.1'
+
+    implementation "com.pusher:pusher-java-client:2.4.0"
+     implementation "com.facebook.react:react-android"
+/*if (enableHermes) {
+    implementation("com.facebook.react:hermes-android")
+} else {
+    implementation jscFlavor
+}      */
+
+
+        if (hermesEnabled) {
+            implementation("com.facebook.react:hermes-android")
+        } else {
+            implementation jscFlavor
+        }
+}
+
+// Fix vector icons build dependency
+tasks.whenTaskAdded { task ->
+    if (task.name == "generateDebugLintReportModel" ||
+        task.name == "generateReleaseLintReportModel") {
+        task.dependsOn("copyReactNativeVectorIconFonts")
+    }
+}
+
+afterEvaluate {
+    def copyTask = tasks.findByName("copyReactNativeVectorIconFonts")
+    def lintTask = tasks.findByName("lintAnalyzeDebug")
+    def lintModelTask = tasks.findByName("generateDebugLintReportModel")
+
+    if (copyTask && lintTask) {
+        lintTask.dependsOn(copyTask)
+    }
+
+    if (copyTask && lintModelTask) {
+        lintModelTask.dependsOn(copyTask)
+    }
+}
